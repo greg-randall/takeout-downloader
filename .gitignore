@@ -1,0 +1,16 @@
+# never commit the password file
+.env
+
+# earlier iterations of this tool (contain paths from the original run)
+old/
+
+__pycache__/
+
+# run logs, parts.csv and stop snapshots (screenshots can show account details)
+logs/
+
+# scratch copies
+scratch/
+
+# rendered copies of the README
+*.html
