@@ -1,6 +1,8 @@
-# takeout-mover
+# takeout-downloader
 
 Downloads a big Google Takeout export (hundreds of ~2 GB zip parts) by clicking each part's Download button in your own Chrome, one after another, saving straight into a folder you choose. Finished parts are skipped, so you can stop and re-run at any time.
+
+This project is not affiliated with, endorsed by, or sponsored by Google. "Google", "Google Takeout" and "Chrome" are trademarks of Google LLC, used here only to say what the tool works with.
 
 ## How it works
 
@@ -98,3 +100,9 @@ The password is never logged. Screenshots of a sign-in page can show your accoun
 - **It stops on a size mismatch**: a file with a part's name is the wrong size (an interrupted or damaged download). Check it or delete it, then run again.
 - **A part will not resume in Chrome**: cancel it, delete any leftover `.crdownload` for it from the output folder, and run the script again. A leftover partial is treated as "already downloading" and skipped.
 - **A download is paused**: the script only sees file sizes, so a paused `.crdownload` counts as in flight. Resume it or delete it.
+
+## Disclaimer and license
+
+It only clicks the same Download buttons you would click, in your own signed-in Chrome, but Google can change the Takeout page at any time and this may stop working, and you are responsible for following Google's terms for your account. The software is provided as is, with no warranty. If you use `--auto-signin`, your password sits in a plain-text `.env` file on your machine.
+
+Released under the MIT License; see `LICENSE`.
