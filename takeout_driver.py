@@ -513,6 +513,30 @@ def wait_for_start(ctx, page, read, name, partial_before, start_timeout, signin_
     return False
 
 
+def stop_reason(s, names, stall_min, missing_since):
+    """Why a clicked, unfinished part means the run should stop, or None if all is well.
+
+    A part is in trouble if it finished at the wrong size, if its .crdownload has had no new bytes for
+    `stall_min` minutes (time since the last write, so a big file that is slow but moving is fine), or if it
+    is neither finished nor downloading for 60 s (cancelled or failed). `missing_since` is kept by the caller.
+    """
+    done = set(s["done"])
+    active = partial_names(s)
+    now = time.time()
+    for p in s["partial"]:
+        base = PARTIAL_RE.match(p["name"]).group(1)
+        if base in names and p["age_s"] > stall_min * 60:
+            return f"{base} has not been written to for over {stall_min:.0f} minutes"
+    for k in names:
+        if k in s["bad"]:
+            return f"{k} finished at a size different from the one the page lists"
+        if k in done or k in active:
+            missing_since.pop(k, None)
+        elif now - missing_since.setdefault(k, now) > 60:
+            return f"{k} is not complete and is no longer downloading (cancelled or failed)"
+    return None
+
+
 def drive(pw, args, auto):
     """Attach to Chrome and click through the parts. Returns the exit code."""
     try:
@@ -559,6 +583,7 @@ def drive(pw, args, auto):
 
     clicked = {}  # name -> time clicked
     DIAG.clicked = clicked
+    missing_since = {}  # part name -> when it was first seen neither finished nor downloading
     clicks = 0
     for n, row in enumerate(rows, 1):
         name = row["name"]
@@ -571,11 +596,9 @@ def drive(pw, args, auto):
             # In flight = clicked by this run and not finished yet, plus anything Chrome is already
             # downloading (e.g. started by an earlier run).
             inflight = ({k for k in clicked if k not in done} | active) - done
-            stalled = [k for k, t in clicked.items() if k not in done
-                       and time.time() - t > args.stall_min * 60]
-            if stalled:
-                log(f"{stalled[0]} was clicked over {args.stall_min:.0f} minutes ago and has not "
-                    "finished. Stopping.")
+            reason = stop_reason(s, {k for k in clicked if k not in done}, args.stall_min, missing_since)
+            if reason:
+                log(f"{reason}. Stopping.")
                 return 1
             if len(inflight) < args.max_inflight:
                 break
@@ -623,7 +646,6 @@ def drive(pw, args, auto):
         nap(args.click_gap)
 
     log("all parts clicked; waiting for the last files to finish")
-    missing_since = {}  # part name -> when it was first seen neither finished nor downloading
     while True:
         s = read()
         done = set(s["done"])
@@ -632,24 +654,9 @@ def drive(pw, args, auto):
         if not left:
             log("finished: every part is in the destination folder at the size the page lists")
             return 0
-        wrong = [k for k in left if k in s["bad"]]
-        if wrong:
-            log(f"{wrong[0]} finished at a size different from the {expected[wrong[0]]} bytes the page lists. "
-                "Stopping.")
-            return 1
-        stuck = [p["name"] for p in s["partial"] if p["age_s"] > args.stall_min * 60]
-        if stuck:
-            log(f"{stuck[0]} has not been written to for over {args.stall_min:.0f} minutes. Stopping.")
-            return 1
-        active = partial_names(s)
-        for k in left:
-            if k in active:
-                missing_since.pop(k, None)
-            else:
-                missing_since.setdefault(k, time.time())
-        lost = [k for k, t in missing_since.items() if k in left and time.time() - t > 60]
-        if lost:
-            log(f"{lost[0]} is not complete and is no longer downloading (cancelled or failed). Stopping.")
+        reason = stop_reason(s, set(left), args.stall_min, missing_since)
+        if reason:
+            log(f"{reason}. Stopping.")
             return 1
         nap(5)
 
@@ -666,7 +673,7 @@ def main():
                     help="seconds to wait for a click to start a download")
     ap.add_argument("--signin-wait", type=float, default=900.0, help="seconds to wait for you to sign in")
     ap.add_argument("--stall-min", type=float, default=45.0,
-                    help="stop if a clicked file has not finished after this many minutes")
+                    help="stop if a download has had no new bytes for this many minutes")
     ap.add_argument("--auto-signin", action="store_true",
                     help="type TAKEOUT_PASSWORD from the .env file when Google asks you to sign in")
     ap.add_argument("--env-file", default=str(Path(__file__).with_name(".env")), help="where TAKEOUT_PASSWORD lives")

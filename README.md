@@ -67,7 +67,7 @@ python3 takeout_driver.py --output-folder "<folder to save into>" --limit 1
 | `--signin-delay-min`, `--signin-delay-max` | Random wait, in seconds, before typing the password. Default 10 to 20. |
 | `--signin-wait` | How long to wait for a sign-in. Default 900 s. |
 | `--start-timeout` | How long to wait for a click to start a download. Default 90 s. |
-| `--stall-min` | Stop if a clicked file has not finished after this many minutes. Default 45. |
+| `--stall-min` | Stop if a download has had no new bytes for this many minutes. Default 45. A slow but moving download, however large, never trips it. |
 | `--log-dir` | Where the logs go. Default `logs/` next to the script. |
 | `--click-gap` | Seconds between clicks. Default 3. |
 | `--cdp` | Chrome's debugging address. Default `http://127.0.0.1:9222`. |
